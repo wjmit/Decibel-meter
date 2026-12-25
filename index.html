@@ -98,6 +98,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 #capBtn{flex:1;position:relative;overflow:hidden;min-height:48px;font-size:15px}
 #capBtn i{position:absolute;inset:0;background:rgba(4,19,13,.28);transform-origin:left;transform:scaleX(0)}
 #capBtn span{position:relative}
+@media(max-width:479px){#capBtn{padding:0 8px;white-space:normal;line-height:1.2}}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);width:min(560px,calc(100vw - 24px));max-height:86vh;padding:16px;overflow:auto}
 dialog::backdrop{background:rgba(0,0,0,.65)}
 .sess{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
@@ -309,7 +310,7 @@ details.card{padding:6px 16px}details.card[open]{padding-bottom:16px}
     <button id="rtGo" class="btn go" type="button" style="width:100%;min-height:48px;margin-top:14px;font-size:15px">Start</button>
   </details>
 </div>
-<div class="bar" id="bar"><div id="genBar" class="between" style="align-items:center" hidden><div style="min-width:0"><div id="genNow"></div><div id="genLeft" class="hint mono"></div></div><button id="genStop" class="btn stop" type="button" style="min-height:48px;padding:0 22px">Stop</button></div><div id="srcRow"><span id="srcAsk" class="hint">What is playing?</span><div class="seg" id="srcSeg" role="group" aria-label="Sound playing"><button data-v="pink" type="button">Pink noise</button><button data-v="music" type="button">Music</button><button data-v="live" type="button">Live</button><button data-v="bg" type="button">Background</button></div></div><div id="capRow"><div class="seg" id="durSeg" role="group" aria-label="Capture length"><button data-v="5">5s</button><button data-v="10">10s</button><button data-v="30">30s</button></div><button id="capBtn" class="btn go" type="button"><i id="capFill"></i><span id="capLabel">Capture this spot</span></button></div></div>
+<div class="bar" id="bar"><div id="genBar" class="between" style="align-items:center" hidden><div style="min-width:0"><div id="genNow"></div><div id="genLeft" class="hint mono"></div></div><button id="genStop" class="btn stop" type="button" style="min-height:48px;padding:0 22px">Stop</button></div><div id="srcRow"><span id="srcAsk" class="hint">What is playing?</span><div class="seg" id="srcSeg" role="group" aria-label="Sound playing"><button data-v="pink" type="button">Pink noise</button><button data-v="music" type="button">Music</button><button data-v="live" type="button">Live</button><button data-v="bg" type="button">Background</button></div></div><div id="capRow"><div class="seg" id="durSeg" role="group" aria-label="Capture length"><button data-v="2">2s</button><button data-v="5">5s</button><button data-v="10">10s</button><button data-v="30">30s</button></div><button id="capBtn" class="btn go" type="button"><i id="capFill"></i><span id="capLabel">Capture this spot</span></button></div></div>
 </div>
 <div id="report" hidden></div>
 <main id="copyNote" hidden><div class="card"><h1>This is an unofficial copy of Spectrum Analyzer.</h1><p>It may be out of date or changed. Use the official app, free, at wjmit.github.io/Decibel-meter.</p><a class="btn go" href="https://wjmit.github.io/Decibel-meter/">Open the official app</a><button id="copyBack" class="btn" type="button" hidden>Back up surveys saved here</button></div></main>
@@ -325,7 +326,7 @@ details.card{padding:6px 16px}details.card[open]{padding-bottom:16px}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const VERSION = '2.6';          // stage, then update. Raise it with every push
+const VERSION = '2.7';          // stage, then update. Raise it with every push
 const PREVIEW = false;           // true only in a preview file sent to the owner, never in a push
 const HOMES = ['wjmit.github.io/decibel-meter'];   // addresses the app may run at, in lower case. Add a new domain here BEFORE switching to it
 const OFFICIAL = PREVIEW || (/^https?:$/.test(location.protocol) && HOMES.some((h) => { const a = (location.host + location.pathname).toLowerCase(); return a === h || a.startsWith(h + '/'); }));
@@ -754,13 +755,14 @@ function toneSpread(rows) {      // how much each band from 500 Hz to 8 kHz move
   for (let i = 14; i <= 26; i++) { const l = rows.map((r) => r[i]).filter((v) => v != null); if (l.length > 1) { s += spread(l); n++; } }
   return n ? s / n : 0;
 }
+const SHORT_CAP = 2;             // seconds. For one instrument: judged in half-second steps, because two one-second steps say too little
 const moving = (p) => p.sd > VARY.level || p.toneSd > VARY.tone;
 function rangeText(p) {
   if (p.levels && p.levels.length > 1) return `between ${Math.min(...p.levels).toFixed(1)} and ${Math.max(...p.levels).toFixed(1)} dB(A)`;
   return `by \u00b1${p.sd.toFixed(1)} dB`;
 }
 function quality(p) {
-  const bad = [], check = [], own = p.source === 'live' || p.source === 'music', vary = own && moving(p) ? [`The level moved ${rangeText(p)}, as ${p.source === 'live' ? 'live sound' : 'music'} does`] : [];
+  const bad = [], check = [], own = p.source === 'live' || p.source === 'music' || (p.dur === SHORT_CAP && p.source === 'unset'), vary = own && moving(p) ? [`The level moved ${rangeText(p)}, as ${p.source === 'live' ? 'live sound' : 'music'} does`] : [];
   if (p.clipped) bad.push('The microphone was overloaded. Turn the sound down or move back');
   if (!own) {
     if (p.sd > VARY.levelBad && p.source !== 'bg') bad.push(`The sound kept changing (level moved ${rangeText(p)}). Play steady pink noise`);
@@ -775,7 +777,7 @@ function quality(p) {
   if (check.length) return { k: 'check', t: 'Check', why: check.concat(vary) };
   return vary.length ? { k: 'vary', t: 'Varying', why: vary } : { k: 'good', t: 'Good', why: ['Steady sound, no overload'] };
 }
-function traceSvg(p) {           // one-second levels during the capture, at least 6 dB tall so small wobbles stay small
+function traceSvg(p) {           // levels through the capture, at least 6 dB tall so small wobbles stay small
   const l = p.levels || []; if (l.length < 2 || p.sd <= VARY.level) return '';
   const lo = Math.min(...l), hi = Math.max(...l), mid = (lo + hi) / 2, h = Math.max(6, hi - lo);
   return `<svg class="trace" viewBox="0 0 140 26" role="img" aria-label="Level during the capture, ${rangeText(p)}"><path d="${l.map((v, i) => `${i ? 'L' : 'M'}${(2 + i * 136 / (l.length - 1)).toFixed(1)} ${(13 - (v - mid) / h * 22).toFixed(1)}`).join('')}"/></svg>`;
@@ -1092,7 +1094,7 @@ function stepCapture(now, dt, P, bands, clip) {
  { $('capLabel').textContent = 'Hold still\u2026'; return; }
   cap.A += P.A * dt; cap.C += P.C * dt; cap.Z += P.Z * dt; cap.t += dt; const k = twKey('A', cap.tw), el = cap.t; cap.max = Math.max(cap.max, db(P.max[k])); cap.min = Math.min(cap.min, db(P.min[k])); cap.pk = Math.max(cap.pk, P.peakC); cap.clipped ||= clip;
   cap.bA += P.A * dt; cap.bT += dt; if (bands) { bands.forEach((v, i) => { cap.rS[i] += v || 0; }); cap.rN++; }
-  if (cap.bT >= 1) { cap.blocks.push(db(cap.bA / cap.bT)); cap.bA = cap.bT = 0; if (cap.rN) cap.rows.push(cap.rS.map((v) => (v > 0 ? db(v / cap.rN) : null))); cap.rS.fill(0); cap.rN = 0; }
+  if (cap.bT >= (cap.dur === SHORT_CAP ? .5 : 1) || (cap.dur === SHORT_CAP && el >= cap.dur && cap.bT > .25)) { cap.blocks.push(db(cap.bA / cap.bT)); cap.bA = cap.bT = 0; if (cap.rN) cap.rows.push(cap.rS.map((v) => (v > 0 ? db(v / cap.rN) : null))); cap.rS.fill(0); cap.rN = 0; }
   if (bands) { bands.forEach((v, i) => { cap.sum[i] = v == null ? null : cap.sum[i] + v * dt; }); cap.n += dt; }
   $('capFill').style.transform = `scaleX(${Math.min(1, el / cap.dur)})`;
   $('capLabel').textContent = `Hold still, ${Math.max(0, Math.ceil(cap.dur - el))} s left. Tap to cancel`;
@@ -1619,7 +1621,7 @@ $('venue').addEventListener('change', (e) => { cur.venue = e.target.value.trim()
 function setSource(v) {          // what is playing for the captures from now on
   if (v === 'bg') S.back = S.source === 'bg' ? S.back : S.source;
   S.source = v; saveS(); if (v !== 'pink') $('tip').hidden = true; ui();
-  if ((v === 'live' || v === 'music') && S.dur < 30) toast('30 s captures suit changing sound better', 'Use 30 s', () => { S.dur = 30; saveS(); ui(); });
+  if ((v === 'live' || v === 'music') && S.dur < 30 && S.dur !== SHORT_CAP) toast('30 s captures suit changing sound better', 'Use 30 s', () => { S.dur = 30; saveS(); ui(); });
 }
 $('srcSeg').addEventListener('click', (e) => { const v = e.target.closest('button')?.dataset.v; if (v) setSource(v !== S.source ? v : v === 'bg' ? S.back || 'unset' : 'unset'); });
 $('refSel').onchange = (e) => { cur.refId = e.target.value; saveSession(); renderResult(); yRange = null; draw(); }; $('cmpSel').onchange = (e) => { cur.compareId = e.target.value; saveSession(); renderSnaps(); ui(); yRange = null; draw(); };
